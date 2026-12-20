@@ -1,6 +1,40 @@
 use serde::{Deserialize, Serialize};
 use std::{fs, path::Path};
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Effect {
+    Off,
+    Fade,
+    Wipe,
+    Curtain,
+    Zoom,
+    Iris,
+}
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct Animation {
+    pub effect: Effect,
+    pub ms: u16,
+}
+impl Default for Animation {
+    fn default() -> Self {
+        Self {
+            effect: Effect::Fade,
+            ms: 240,
+        }
+    }
+}
+impl Animation {
+    pub fn unless_hidden(self, hidden: bool) -> Self {
+        if hidden {
+            Self {
+                effect: Effect::Off,
+                ..self
+            }
+        } else {
+            self
+        }
+    }
+}
 pub type Fallible<T> = Result<T, String>;
 pub const LIMIT: usize = 32;
 #[derive(Clone, Serialize, Deserialize, Debug, PartialEq)]
@@ -63,6 +97,9 @@ pub struct Layout {
 #[serde(default)]
 pub struct Settings {
     pub default: Mask,
+    pub animate_masks: Animation,
+    pub animate_blackout: Animation,
+    pub tutorial_seen: bool,
     pub minimized: bool,
     pub all: bool,
     pub cursor: bool,
@@ -76,6 +113,9 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             default: Mask::default(),
+            animate_masks: Animation::default(),
+            animate_blackout: Animation::default(),
+            tutorial_seen: false,
             minimized: false,
             all: true,
             cursor: true,
@@ -87,39 +127,7 @@ impl Default for Settings {
         }
     }
 }
-pub fn shortcut(s: &str) -> Fallible<(u32, u32)> {
-    let mut flags = 0;
-    let mut parts = s.split('+').map(|s| s.trim().to_ascii_uppercase());
-    let key = parts.next_back().unwrap_or_default();
-    for m in parts {
-        let flag = match m.as_str() {
-            "ALT" => 1,
-            "CTRL" | "CONTROL" => 2,
-            "SHIFT" => 4,
-            "WIN" => 8,
-            _ => return Err("Unknown modifier".into()),
-        };
-        if flags & flag != 0 {
-            return Err("Duplicate modifier".into());
-        }
-        flags |= flag;
-    }
-    let vk = if key.len() == 1 && key.as_bytes()[0].is_ascii_alphanumeric() {
-        key.as_bytes()[0] as u32
-    } else if let Some(n) = key
-        .strip_prefix('F')
-        .and_then(|s| s.parse::<u32>().ok())
-        .filter(|v| (1..=24).contains(v))
-    {
-        111 + n
-    } else {
-        return Err("Choose a letter, digit or function key.".into());
-    };
-    if flags == 0 {
-        return Err("Add Ctrl, Shift, Alt or Win.".into());
-    }
-    Ok((flags, vk))
-}
+pub use crate::shortcuts::shortcut;
 impl Settings {
     pub fn matches(&self, exe: &str) -> bool {
         let clean = |s: &str| {
@@ -137,6 +145,11 @@ impl Settings {
     }
     pub fn validate(&self) -> Fallible<()> {
         self.default.validate()?;
+        for animation in [self.animate_masks, self.animate_blackout] {
+            if !(100..=1000).contains(&animation.ms) {
+                return Err("Duration must be between 100 and 1000 ms.".into());
+            }
+        }
         if self.minutes > 1440 || self.layouts.len() > LIMIT {
             return Err("Limit of 32 layouts or 1440 minutes exceeded.".into());
         }
@@ -227,13 +240,27 @@ impl Settings {
 mod tests {
     use super::*;
     #[test]
+    fn animation_settings() {
+        let mut s: Settings = serde_json::from_str("{}").unwrap();
+        assert_eq!(s.animate_masks.effect, Effect::Fade);
+        s.animate_blackout = Animation {
+            effect: Effect::Iris,
+            ms: 650,
+        };
+        let copy: Settings = serde_json::from_slice(&serde_json::to_vec(&s).unwrap()).unwrap();
+        assert_eq!(copy.animate_blackout.effect, Effect::Iris);
+        assert_eq!(copy.animate_blackout.ms, 650);
+        s.animate_masks.ms = 0;
+        assert!(s.validate().is_err());
+    }
+    #[test]
     fn modifiers() {
-        assert_eq!(shortcut(" Shift + ctrl + o "), Ok((6, 79)));
-        assert_eq!(shortcut("alt+F12"), Ok((1, 123)))
+        assert_eq!(shortcut(" Shift + ctrl + o "), Ok((6, 79, 0)));
+        assert_eq!(shortcut("alt+F12"), Ok((1, 123, 0)))
     }
     #[test]
     fn invalid() {
-        for s in ["Ctrl+Ctrl+A", "A", "Ctrl+", "Alt+F25", "Ctrl+Esc"] {
+        for s in ["Ctrl+Ctrl+A", "", "Ctrl+", "Alt+F25", "Ctrl+Unknown"] {
             assert!(shortcut(s).is_err())
         }
     }

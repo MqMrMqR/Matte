@@ -6,3 +6,5 @@
 - `Preview/` contains captures of the running Windows build with a temporary profile.
 
 Rust packages are pinned in Cargo.lock. Review their licenses when distributing builds.
+
+The setup artwork uses the Matte mark and a geometric landscape. Demo.webp and the release video combine screenshots with English captions. Tutorial.webp shows the three onboarding panels.

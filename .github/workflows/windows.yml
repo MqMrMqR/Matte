@@ -27,6 +27,6 @@ jobs:
           path: |
             dist/*.zip
             dist/*.msi
-            dist/Matte.exe
+            dist/*/Matte.exe
             dist/SHA256SUMS.txt
           if-no-files-found: error

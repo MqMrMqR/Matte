@@ -1,5 +1,8 @@
 #![windows_subsystem = "windows"]
 mod model;
+mod motion;
+mod shortcuts;
+use motion::Motion;
 mod native;
 use model::*;
 use native::*;
@@ -49,6 +52,7 @@ struct App {
     failed: Vec<String>,
     last: HWND,
     recording: bool,
+    motion: Motion,
 }
 impl App {
     fn save(&mut self, s: Settings) -> Fallible<()> {
@@ -79,7 +83,7 @@ impl App {
     fn hide(&mut self, on: bool) {
         self.hidden = on;
         for win in &self.masks {
-            win.visible(!on)
+            self.motion.show(win, !on, self.settings.animate_masks)
         }
     }
     fn add(&mut self, m: Mask) -> Fallible<()> {
@@ -90,7 +94,7 @@ impl App {
         if self.hidden {
             self.hide(false)
         }
-        win.visible(true);
+        self.motion.show(&win, true, self.settings.animate_masks);
         self.masks.push(win);
         Ok(())
     }
@@ -101,7 +105,10 @@ impl App {
             }
             KillTimer(self.h, 8);
             UnregisterHotKey(self.h, 8);
-            self.blackout.clear();
+            self.motion.retire(
+                std::mem::take(&mut self.blackout),
+                self.settings.animate_blackout,
+            );
             if IsWindow(self.last) != 0 {
                 SetForegroundWindow(self.last);
             }
@@ -143,7 +150,7 @@ impl App {
             self.last = GetForegroundWindow();
             RegisterHotKey(self.h, 8, MOD_NOREPEAT, VK_ESCAPE as _);
             for win in &wins {
-                win.visible(true)
+                self.motion.show(win, true, self.settings.animate_blackout)
             }
             SetForegroundWindow(wins[0].h);
             if self.settings.cursor {
@@ -163,7 +170,7 @@ impl App {
             .as_u64()
             .map(|i| i as usize)
             .unwrap_or_else(|| self.masks.len().saturating_sub(1));
-        if let Some(h) = v["window"].as_u64() {
+        if let Some(h) = v["window"].as_u64().filter(|_| cmd != "end") {
             index = self
                 .masks
                 .iter()
@@ -177,6 +184,9 @@ impl App {
             }
             if self.recording && (1..=6).contains(&id) && unsafe { GetForegroundWindow() == self.h }
             {
+                if v["mouse"] == true {
+                    return Ok(Value::Null);
+                }
                 return Ok(json!({"chord":self.settings.keys[id-1]}));
             }
             if blocked(&self.settings) {
@@ -195,6 +205,10 @@ impl App {
             return Ok(reply);
         }
         match cmd {
+            "tutorial" => {
+                s.tutorial_seen = true;
+                self.save(s)?;
+            }
             "record" => self.recording = v["enable"] == true,
             "ready" | "sync" => {}
             "display" => {
@@ -239,12 +253,18 @@ impl App {
             }
             "hide" => self.hide(!self.hidden),
             "clear" => {
-                self.masks.clear();
+                self.motion.retire(
+                    std::mem::take(&mut self.masks),
+                    self.settings.animate_masks.unless_hidden(self.hidden),
+                );
                 self.hidden = false;
             }
             "close" => {
                 if index < self.masks.len() {
-                    self.masks.remove(index);
+                    self.motion.retire(
+                        vec![self.masks.remove(index)],
+                        self.settings.animate_masks.unless_hidden(self.hidden),
+                    );
                 }
                 if self.masks.is_empty() {
                     self.hidden = false;
@@ -302,6 +322,7 @@ impl App {
                     serde_json::from_value(v["settings"].clone()).map_err(|e| e.to_string())?;
                 new.layouts = s.layouts;
                 new.default = s.default;
+                new.tutorial_seen = s.tutorial_seen;
                 self.save(new)?;
                 reply = json!({"note":"Settings saved"})
             }
@@ -353,7 +374,10 @@ impl App {
                     m.fit(nearest(m.x + m.width / 2, m.y + m.height / 2));
                     wins.push(Window::create(m, None)?)
                 }
-                self.masks = wins;
+                self.motion.retire(
+                    std::mem::replace(&mut self.masks, wins),
+                    self.settings.animate_masks.unless_hidden(self.hidden),
+                );
                 self.hide(false);
             }
             _ => return Err("Unknown command.".into()),
@@ -385,6 +409,8 @@ fn run() -> Fallible<()> {
         .with_html(page)
         .with_navigation_handler(move |_| first_navigation.replace(false))
         .with_new_window_req_handler(|_, _| wry::NewWindowResponse::Deny)
+        .with_browser_accelerator_keys(false)
+        .with_back_forward_navigation_gestures(false)
         .with_default_context_menus(false)
         .with_ipc_handler(|req| {
             if let Ok(event) = serde_json::from_str(req.body()) {
@@ -406,6 +432,7 @@ fn run() -> Fallible<()> {
         failed,
         last: null_mut(),
         recording: false,
+        motion: Motion::default(),
     };
     if !tray(h, true) {
         return Err("Windows could not create the Matte tray icon.".into());
@@ -418,10 +445,18 @@ fn run() -> Fallible<()> {
     unsafe {
         let mut msg = MSG::default();
         while GetMessageW(&mut msg, null_mut(), 0, 0) > 0 {
-            if msg.message == WAKE && msg.hwnd == h {
+            if msg.message == WM_TIMER && msg.hwnd == h && msg.wParam == 9 {
+                if !app.motion.tick(app.masks.iter().chain(app.blackout.iter())) {
+                    KillTimer(h, 9);
+                }
+            } else if msg.message == WAKE && msg.hwnd == h {
                 while let Some(event) = next() {
                     let cmd = event["cmd"].clone();
                     let result = app.command(event);
+                    if app.motion.pending() && SetTimer(h, 9, 15, None) == 0 {
+                        app.motion
+                            .finish(app.masks.iter().chain(app.blackout.iter()));
+                    }
                     let state = json!({"settings":app.settings,"masks":app.snapshot(),"hidden":app.hidden,"failed":app.failed,"startup":startup(),"screens":displays(),"version":env!("CARGO_PKG_VERSION"),"cmd":cmd,"reply":result.as_ref().ok(),"error":result.as_ref().err()});
                     let _ = view.evaluate_script(&format!("window.receive?.({state})"));
                 }

@@ -6,26 +6,51 @@
 
 Cover a scoreboard, a static HUD or a bright toolbar with a movable desktop mask. Lock it to keep clicking through to the app underneath. Save the arrangement for next time, or black out entire displays during a break.
 
-[Quick start](#quick-start) · [Shortcuts](#shortcuts) · [Build](#build) · [Release notes](CHANGELOG.md) · [Contribute](CONTRIBUTING.md)
+**[Download the Windows installer](https://github.com/MqMrMqR/Matte/releases/latest/download/Matte-Setup-x64.msi)** · **[Portable ZIP](https://github.com/MqMrMqR/Matte/releases/latest/download/Matte-Portable-x64.zip)** · [Release notes](https://github.com/MqMrMqR/Matte/releases/latest) · [Checksums](https://github.com/MqMrMqR/Matte/releases/latest/download/SHA256SUMS.txt)
 
-![Matte with a black mask covering the top left corner of the illustrated display](Preview/Active.jpg)
+[![Captioned walkthrough showing mask placement, color selection, locking, shortcuts and animation settings](Preview/Demo.webp)](https://github.com/MqMrMqR/Matte/releases/latest/download/Matte-Tour.mp4)
+
+[18-second video with captions](https://github.com/MqMrMqR/Matte/releases/latest/download/Matte-Tour.mp4) · [Quick start](#quick-start) · [Shortcuts](#shortcuts) · [Build](#build) · [Contribute](CONTRIBUTING.md)
 
 ## Quick start
 
-1. Run **Matte.exe** from the portable package or install **Matte-1.0.0-x64.msi** for your Windows account and launch Matte from Start. Both use the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/).
+1. Run **Matte.exe** from the portable package or install **Matte-Setup-x64.msi** for your Windows account and launch Matte from Start. Both use the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/).
 2. In **Workspace**, select the display. Drag the black rectangle in the illustrated preview. Use arrow keys for one pixel or hold Shift for ten.
 3. Set size, opacity and color, or pick a PNG, JPEG, BMP or WebP. Select **Create mask**.
-4. Drag the desktop mask to refine its position. Resize from any edge. Double-click the center or select **Unlocked** to lock it. The orange border disappears and mouse clicks pass through.
+4. Drag the desktop mask to refine its position. Resize from any edge. Double-click the center or select **Unlocked** to lock it. The mask stays borderless in both modes. The lock icon indicates that clicks pass through.
 5. Choose **Save layout** and give it a name. **Layouts → Load** restores the group.
 
 **Need the screen back?** Press **Ctrl + Alt + Shift + H** to hide or show all masks. In blackout, press **Esc**, double-click or right-click. Closing the panel keeps Matte in the tray. Use **Quit Matte** to close every window and release shortcuts.
+
+## Animations
+
+Go to **Preferences → Animations**. Pick a style and duration for **Masks** and **Blackout** separately. Click the small landscape to preview a transition and choose **Save preferences**.
+
+| Style | Effect |
+| --- | --- |
+| Fade | Change opacity smoothly. |
+| Wipe | Reveal the surface from the left edge. |
+| Curtain | Expand horizontally from the center. |
+| Zoom | Expand from the center in both directions. |
+| Iris | Open a circle from the center. |
+| Off | Show or hide immediately. |
+
+The default is a 240 ms fade. Each slider ranges from 100 to 1000 ms. For instant coverage choose **Off**.
+
+![Separate mask and blackout motion controls](Preview/Preferences.jpg)
+
+## First launch
+
+The three-step guide covers placement, locking and blackout. Choose **Skip tour** to dismiss it or **Preferences → Replay tour** to return later.
+
+![Animated introduction to the three controls](Preview/Tutorial.webp)
 
 ## Screenshots
 
 <p>
   <a href="Preview/Workspace.jpg"><img src="Preview/Workspace.jpg" width="32%" alt="New mask editor"></a>
   <a href="Preview/Shortcuts.jpg"><img src="Preview/Shortcuts.jpg" width="32%" alt="Customizable global shortcuts"></a>
-  <a href="Preview/Preferences.jpg"><img src="Preview/Preferences.jpg" width="32%" alt="Blackout timer, tray and exclusion settings"></a>
+  <a href="Preview/Colors.jpg"><img src="Preview/Colors.jpg" width="32%" alt="Custom color with RGB sliders and HEX input"></a>
 </p>
 
 The landscape helps you position masks without capturing the desktop. Image masks appear as stripes in the editor and use the actual picture on the desktop.
@@ -43,7 +68,14 @@ Hold **Ctrl + Alt + Shift**, then press one letter.
 | S | Open the control panel |
 | H | Hide or show every mask |
 
-Select a row in **Shortcuts**, press a combination and choose **Save shortcuts**. Matte rejects duplicates and rolls back changes if Windows rejects a binding.
+Select a row in **Shortcuts**, press a combination and choose **Save shortcuts**. Select the same row again to cancel recording.
+
+- Tap a single key such as **F8**, **Home** or **Numpad 7**. A global letter binding can interfere with typing in other applications.
+- Click **Mouse 3** (middle), **Mouse 4** (back) or **Mouse 5** (forward). To combine inputs, hold the keyboard keys first, then click. Try **Ctrl + Mouse 4** or **Alt + K + Mouse 5**.
+- Mouse shortcuts listen for button presses without suppressing the original click. The foreground app can also receive the button. Mouse software that remaps a button may send a different key.
+- Windows reserves some shortcuts. A key must be delivered by the keyboard or mouse driver and accepted by Windows. Unnamed keys can appear as a numeric VK code.
+
+Matte rejects duplicates and rolls back changes if Windows rejects a binding.
 
 **Preferences → Shortcut exclusions** accepts executable names separated by commas, such as `game.exe, editor.exe`. Select **Focused** or **Running**. Matte ignores matching shortcut actions while the condition holds. Windows may still reserve the combinations. Blackout exits remain available.
 
@@ -83,7 +115,7 @@ dotnet tool install wix --version 4.0.6 --tool-path target/tools
 ./scripts/package.ps1 -Wix ./target/tools/wix.exe
 ```
 
-Outputs appear in `dist/`. Local builds are unsigned. The [Windows workflow](.github/workflows/windows.yml) checks pushes and pull requests and uploads build artifacts.
+Outputs appear in `dist/`. The installer and executable are unsigned. The [Windows workflow](.github/workflows/windows.yml) checks pushes and pull requests and uploads build artifacts.
 
 ## Contribute
 

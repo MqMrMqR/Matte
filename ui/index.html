@@ -141,8 +141,12 @@
               >
             </div>
             <div class="line" id="palette">
-              <label class="custom" title="Custom color"
-                ><input type="color" id="color" aria-label="Custom color" /></label
+              <button
+                class="custom"
+                title="Custom color"
+                aria-label="Custom color"
+                onclick="pickColor()"
+              ></button
               ><button
                 id="image"
                 class="icon"
@@ -175,6 +179,39 @@
       <section id="shortcuts" hidden></section>
       <section id="preferences" hidden></section>
     </main>
+    <dialog id="tour" aria-labelledby="tourTitle">
+      <div id="art" aria-hidden="true">
+        <div class="mountains"></div>
+        <div id="demoMask"></div>
+        <div id="tourIcon"></div>
+      </div>
+      <section>
+        <div class="line">
+          <strong id="step"></strong><button class="text right" onclick="finishTour()">Skip tour</button>
+        </div>
+        <h2 id="tourTitle"></h2>
+        <p id="tourBody"></p>
+        <div class="line">
+          <button id="prev" onclick="tourStep(-1)">Back</button
+          ><button class="accent right" id="next" onclick="tourStep(1)">Next</button>
+        </div>
+      </section>
+    </dialog>
+    <dialog id="picker" aria-label="Custom color">
+      <form method="dialog" onsubmit="applyColor(event)">
+        <div class="line">
+          <div id="tint"></div>
+          <h2>Mask color</h2>
+          <input id="hex" maxlength="7" aria-label="Hex color" pattern="#[0-9a-fA-F]{6}" required />
+        </div>
+        <div id="colors"></div>
+        <div id="channels"></div>
+        <div class="right">
+          <button type="button" onclick="$('picker').close()">Cancel</button
+          ><button class="accent">Use color</button>
+        </div>
+      </form>
+    </dialog>
     <dialog id="dialog">
       <form method="dialog">
         <h2 id="question"></h2>

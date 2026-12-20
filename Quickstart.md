@@ -9,6 +9,10 @@ Extract the package, then open Matte.exe. The app needs Microsoft Edge WebView2 
 3. Drag the desktop mask or resize it from the edges. Double-click to lock it and pass clicks through.
 4. Select Save layout to keep the position for another session.
 
+## Preferences
+
+Choose Fade, Wipe, Curtain, Zoom, Iris or Off for masks and blackout independently. Click a small landscape to preview it. Save your changes at the bottom of Preferences. Replay tour opens the introduction again.
+
 ## Keyboard controls
 
 Hold Ctrl + Alt + Shift and press a letter.
@@ -21,6 +25,8 @@ Hold Ctrl + Alt + Shift and press a letter.
 | H | Hide or show all masks |
 | F | Toggle blackout |
 | S | Open Matte |
+
+To change a shortcut, select its row. Tap one key, click Mouse 3, 4 or 5, or hold keys and click a side button. Save shortcuts to apply. Avoid global letters used for typing.
 
 Exit blackout with Esc, a double-click or a right-click. If a shortcut is taken, reassign it on the Shortcuts page.
 

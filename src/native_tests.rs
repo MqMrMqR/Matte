@@ -31,6 +31,28 @@ fn native_mask_and_exit_messages() {
         );
         let flags = WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOPMOST;
         assert_eq!(GetWindowLongW(mask.h, GWL_EXSTYLE) as u32 & flags, flags);
+        for style in [
+            Effect::Fade,
+            Effect::Zoom,
+            Effect::Wipe,
+            Effect::Curtain,
+            Effect::Iris,
+        ] {
+            mask.frame(style, 0.5);
+            if style != Effect::Fade {
+                let region = CreateRectRgn(0, 0, 0, 0);
+                assert!(GetWindowRgn(mask.h, region) > 1);
+                assert_eq!(PtInRegion(region, 359, 219), 0);
+                DeleteObject(region);
+            }
+            mask.frame(style, 1.);
+            let mut alpha = 0;
+            assert_ne!(
+                GetLayeredWindowAttributes(mask.h, null_mut(), &mut alpha, null_mut()),
+                0
+            );
+            assert_eq!(alpha, 255);
+        }
         let handle = mask.h;
         drop(mask);
         assert_eq!(IsWindow(handle), 0);

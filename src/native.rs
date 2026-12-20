@@ -1,12 +1,14 @@
 //! Win32 calls are confined to the UI thread. Window procedures only enqueue
 //! commands, so nested modal loops cannot borrow the controller recursively.
 use crate::model::*;
+use crate::shortcuts::{mouse_action, Binding};
 use serde_json::{json, Value};
 use std::{
     cell::{Cell, RefCell},
     collections::{HashMap, VecDeque},
     ptr::{null, null_mut},
 };
+use windows_sys::Win32::UI::Input::*;
 pub use windows_sys::{
     core::w,
     Win32::{
@@ -24,6 +26,7 @@ const TRAY: u32 = WM_APP + 2;
 pub const TITLE: *const u16 = w!("Matte");
 pub const CLASS: *const u16 = w!("Matte.Control.v1");
 thread_local! {
+    static MOUSE:RefCell<Vec<Binding>>=const {RefCell::new(Vec::new())};
     static ROOT:Cell<HWND>=const{Cell::new(null_mut())};
     static TASKBAR:Cell<u32>=const{Cell::new(0)};
     static QUEUE:RefCell<VecDeque<Value>>=const{RefCell::new(VecDeque::new())};
@@ -150,15 +153,75 @@ pub fn pick(h: HWND) -> Option<String> {
         (GetOpenFileNameW(&mut dlg) != 0).then(|| string(&path))
     }
 }
+// Subscribe only while a mouse shortcut exists. Ignore motion and release packets.
+unsafe fn mouse_event(l: LPARAM) {
+    let mut input = RAWINPUT::default();
+    let mut bytes = size_of::<RAWINPUT>() as u32;
+    if GetRawInputData(
+        l as _,
+        RID_INPUT,
+        &mut input as *mut _ as _,
+        &mut bytes,
+        size_of::<RAWINPUTHEADER>() as _,
+    ) != size_of::<RAWINPUT>() as u32
+        || input.header.dwType != RIM_TYPEMOUSE
+    {
+        return;
+    }
+    let flags = input.data.mouse.Anonymous.Anonymous.usButtonFlags as u32;
+    for (flag, button) in [
+        (RI_MOUSE_BUTTON_4_DOWN, 4),
+        (RI_MOUSE_BUTTON_5_DOWN, 5),
+        (RI_MOUSE_MIDDLE_BUTTON_DOWN, 3),
+    ] {
+        if flags & flag == 0 {
+            continue;
+        }
+        let down = |k: u32| GetAsyncKeyState(k as i32) < 0;
+        let mods = down(18) as u32
+            | (down(17) as u32) << 1
+            | (down(16) as u32) << 2
+            | ((down(91) || down(92)) as u32) << 3;
+        if let Some(id) = MOUSE.with_borrow(|b| mouse_action(b, button, mods, down)) {
+            send(json!({"cmd":"key","id":id,"mouse":true}))
+        }
+    }
+}
 pub fn hotkeys(h: HWND, settings: &Settings) -> Vec<String> {
     unsafe {
         for i in 1..=6 {
             UnregisterHotKey(h, i);
         }
         let mut failed = vec![];
+        let bindings: Vec<_> = settings
+            .keys
+            .iter()
+            .map(|s| shortcut(s).unwrap_or_default())
+            .collect();
+        let active = bindings.iter().any(|b| b.2 != 0);
+        let was_active = MOUSE.with_borrow(|b| b.iter().any(|k| k.2 != 0));
+        let device = RAWINPUTDEVICE {
+            usUsagePage: 1,
+            usUsage: 2,
+            dwFlags: if active {
+                RIDEV_INPUTSINK
+            } else {
+                RIDEV_REMOVE
+            },
+            hwndTarget: if active { h } else { null_mut() },
+        };
+        let mouse_ok = active == was_active
+            || RegisterRawInputDevices(&device, 1, size_of::<RAWINPUTDEVICE>() as _) != 0;
+        if mouse_ok {
+            MOUSE.with_borrow_mut(|b| *b = bindings);
+        }
+
         for (i, k) in settings.keys.iter().enumerate() {
-            if let Ok((mods, key)) = shortcut(k) {
-                if RegisterHotKey(h, i as i32 + 1, mods | MOD_NOREPEAT, key) != 0 {
+            if let Ok((mods, key, mouse)) = shortcut(k) {
+                if (mouse != 0 && mouse_ok)
+                    || (mouse == 0
+                        && RegisterHotKey(h, i as i32 + 1, mods | MOD_NOREPEAT, key) != 0)
+                {
                     continue;
                 }
             }
@@ -228,6 +291,7 @@ unsafe extern "system" fn control(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LR
         }
         WM_TIMER if w == 8 => send(json!({"cmd":"end"})),
         WM_DISPLAYCHANGE => send(json!({"cmd":"display"})),
+        WM_INPUT => mouse_event(l),
         WM_HOTKEY => send(json!({"cmd":"key","id":w})),
         TRAY if l as u32 == WM_LBUTTONUP => show(h),
         TRAY if l as u32 == WM_RBUTTONUP => {
@@ -475,11 +539,6 @@ unsafe extern "system" fn overlay(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LR
                     FillRect(dc, &r, GetStockObject(BLACK_BRUSH) as _);
                 }
             });
-            if state == 0 && !locked {
-                let b = CreateSolidBrush(0x4371ff);
-                FrameRect(dc, &r, b);
-                DeleteObject(b);
-            }
             EndPaint(h, &ps);
             return 0;
         }
@@ -556,6 +615,38 @@ impl Window {
             }
             self.spec = m;
             Ok(())
+        }
+    }
+    pub fn frame(&self, effect: Effect, t: f32) {
+        unsafe {
+            if t >= 1. || matches!(effect, Effect::Fade | Effect::Off) {
+                SetWindowRgn(self.h, null_mut(), 1);
+                self.alpha(if effect == Effect::Fade { t } else { 1. });
+                return;
+            }
+            let (w, h) = (self.spec.width, self.spec.height);
+            let (x, y) = ((w as f32 * t).round() as i32, (h as f32 * t).round() as i32);
+            let region = match effect {
+                Effect::Wipe => CreateRectRgn(0, 0, x, h),
+                Effect::Curtain => CreateRectRgn((w - x) / 2, 0, (w + x) / 2, h),
+                Effect::Zoom => CreateRectRgn((w - x) / 2, (h - y) / 2, (w + x) / 2, (h + y) / 2),
+                Effect::Iris => {
+                    let r = ((w as f32).hypot(h as f32) * t / 2.).ceil() as i32;
+                    CreateEllipticRgn(w / 2 - r, h / 2 - r, w / 2 + r, h / 2 + r)
+                }
+                _ => unreachable!(),
+            };
+            // Windows owns the region only after a successful SetWindowRgn.
+            if !region.is_null() && SetWindowRgn(self.h, region, 1) == 0 {
+                DeleteObject(region);
+            }
+            self.alpha(1.);
+        }
+    }
+    pub fn alpha(&self, factor: f32) {
+        let alpha = (self.spec.opacity as f32 * 2.55 * factor).round() as u8;
+        unsafe {
+            SetLayeredWindowAttributes(self.h, 0, alpha, LWA_ALPHA);
         }
     }
     pub fn visible(&self, on: bool) {

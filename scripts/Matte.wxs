@@ -1,8 +1,21 @@
-<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+<Wix xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui" xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <Package Name="Matte" Manufacturer="MqMrMqR" Version="$(Version)"
            UpgradeCode="4DD09A36-75CB-41CF-AB14-CAF8447184A3" Scope="perUser">
     <MajorUpgrade DowngradeErrorMessage="A newer version of Matte is already installed." />
     <MediaTemplate EmbedCab="yes" />
+    <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
+    <WixVariable Id="WixUIDialogBmp" Value="assets\setup-dialog.bmp" />
+    <WixVariable Id="WixUIBannerBmp" Value="assets\setup-banner.bmp" />
+    <WixVariable Id="WixUILicenseRtf" Value="scripts\setup.rtf" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/MqMrMqR/Matte" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/MqMrMqR/Matte/issues" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Launch Matte" />
+    <CustomAction Id="StartMatte" FileRef="MatteExe" ExeCommand="" Return="asyncNoWait" Impersonate="yes" />
+    <UI>
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="InstallDirDlg" Order="10" Condition="NOT Installed AND NOT PATCH" />
+      <Publish Dialog="InstallDirDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="10" Condition="1" />
+      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="StartMatte" Order="1" Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed" />
+    </UI>
     <Icon Id="MatteIcon" SourceFile="assets\matte.ico" />
     <Property Id="ARPPRODUCTICON" Value="MatteIcon" />
     <StandardDirectory Id="LocalAppDataFolder">
