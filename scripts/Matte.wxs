@@ -1,0 +1,23 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="Matte" Manufacturer="MqMrMqR" Version="$(Version)"
+           UpgradeCode="4DD09A36-75CB-41CF-AB14-CAF8447184A3" Scope="perUser">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of Matte is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <Icon Id="MatteIcon" SourceFile="assets\matte.ico" />
+    <Property Id="ARPPRODUCTICON" Value="MatteIcon" />
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="ProgramsDir" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="Matte">
+          <Component Id="Application" Guid="23450E7D-A92B-4B19-AB4F-52D1416BAFB3">
+            <File Id="MatteExe" Source="target\release\matte.exe" Name="Matte.exe" />
+            <RegistryValue Root="HKCU" Key="Software\Matte" Name="Version" Type="string" Value="$(Version)" KeyPath="yes" />
+            <Shortcut Id="StartMenu" Directory="ProgramMenuFolder" Name="Matte" Target="[#MatteExe]" WorkingDirectory="INSTALLFOLDER" Icon="MatteIcon" />
+            <RemoveFolder Id="RemoveDir" On="uninstall" />
+          </Component>
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+    <Feature Id="Main"><ComponentRef Id="Application" /></Feature>
+  </Package>
+</Wix>
