@@ -1,4 +1,4 @@
-<img src="assets/mark.svg" width="64" alt="Matte logo">
+[![Matte for Windows — Mask any area. Black out any display. View the demo.](Preview/Matte.webp)](#demo)
 
 # Matte
 
@@ -7,6 +7,8 @@
 Cover a scoreboard, a static HUD or a bright toolbar with a movable desktop mask. Lock it to keep clicking through to the app underneath. Save the arrangement for next time, or black out entire displays during a break.
 
 **[Download the Windows installer](https://github.com/MqMrMqR/Matte/releases/latest/download/Matte-Setup-x64.msi)** · **[Portable ZIP](https://github.com/MqMrMqR/Matte/releases/latest/download/Matte-Portable-x64.zip)** · [Release notes](https://github.com/MqMrMqR/Matte/releases/latest) · [Checksums](https://github.com/MqMrMqR/Matte/releases/latest/download/SHA256SUMS.txt)
+
+## Demo
 
 [![Captioned walkthrough showing mask placement, color selection, locking, shortcuts and animation settings](Preview/Demo.webp)](https://github.com/MqMrMqR/Matte/releases/latest/download/Matte-Tour.mp4)
 
