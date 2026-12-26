@@ -1,4 +1,4 @@
-[![Matte for Windows — Mask any area. Black out any display. View the demo.](Preview/Matte.webp)](#demo)
+[![Matte — Screen masking for Windows. Watch the demo.](Preview/Matte-Key.webp)](#demo)
 
 # Matte
 
