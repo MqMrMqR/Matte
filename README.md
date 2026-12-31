@@ -1,3 +1,9 @@
+> [!IMPORTANT]
+> **This project has moved to [Vellayer](https://github.com/MqMrMqR/Vellayer).** Matte now lives in Vellayer as the masking and blackout tool.
+> [Download Vellayer for Windows](https://github.com/MqMrMqR/Vellayer/releases/latest) · [Read the guide](https://github.com/MqMrMqR/Vellayer#readme) · [Report an issue](https://github.com/MqMrMqR/Vellayer/issues)
+>
+> This repository is archived for reference. Future updates and support are available in Vellayer.
+
 [![Matte — Screen masking for Windows. Watch the demo.](Preview/Matte-Key.webp)](#demo)
 
 # Matte
